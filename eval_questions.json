@@ -1,0 +1,22 @@
+[
+ {"question": "What is the recommended dose of Eliquis for stroke prevention in nonvalvular atrial fibrillation, and when is it reduced?",
+  "reference": "The recommended dose is 5 mg orally twice daily. It is reduced to 2.5 mg twice daily in patients with at least two of: age 80 years or older, body weight 60 kg or less, or serum creatinine 1.5 mg/dL or higher."},
+ {"question": "Who should not take Ozempic?",
+  "reference": "Ozempic is contraindicated in patients with a personal or family history of medullary thyroid carcinoma (MTC) or Multiple Endocrine Neoplasia syndrome type 2 (MEN 2), and in patients with a serious hypersensitivity reaction to semaglutide or any excipient in Ozempic."},
+ {"question": "How should unopened Lantus be stored?",
+  "reference": "Unused (unopened) Lantus should be stored in a refrigerator between 36°F and 46°F (2°C and 8°C) in the original carton. It must not be frozen and should be discarded if it has been frozen. Protect it from direct heat and light."},
+ {"question": "What does the boxed warning for Xarelto say?",
+  "reference": "The boxed warning says (A) premature discontinuation of Xarelto increases the risk of thrombotic events, and (B) epidural or spinal hematomas can occur in patients receiving neuraxial anesthesia or spinal puncture, which may result in long-term or permanent paralysis."},
+ {"question": "What is the recommended dose of Januvia?",
+  "reference": "The recommended dose of Januvia is 100 mg once daily, with or without food. Dose adjustment is recommended for patients with eGFR less than 45 mL/min/1.73 m2."},
+ {"question": "What is the boxed warning for Zoloft?",
+  "reference": "Zoloft has a boxed warning for suicidal thoughts and behaviors: antidepressants increased the risk of suicidal thoughts and behavior in pediatric and young adult patients, so all patients should be closely monitored for clinical worsening and emergence of suicidal thoughts and behaviors."},
+ {"question": "What are the contraindications for Entresto?",
+  "reference": "Entresto is contraindicated in patients with hypersensitivity to any component, in patients with a history of angioedema related to previous ACE inhibitor or ARB therapy, with concomitant use of ACE inhibitors (do not give within 36 hours of switching to or from an ACE inhibitor), and with concomitant use of aliskiren in patients with diabetes."},
+ {"question": "How should Synthroid be taken?",
+  "reference": "Synthroid should be taken once daily, preferably on an empty stomach, one-half to one hour before breakfast, and at least 4 hours before or after drugs known to interfere with its absorption."},
+ {"question": "How does Keytruda work?",
+  "reference": "Keytruda (pembrolizumab) is a monoclonal antibody that binds to the PD-1 receptor on T cells and blocks its interaction with the ligands PD-L1 and PD-L2, releasing PD-1 pathway-mediated inhibition of the immune response, including the anti-tumor immune response."},
+ {"question": "What serious risks are in the boxed warning for Humira?",
+  "reference": "Humira's boxed warning covers serious infections (including active tuberculosis, invasive fungal infections and bacterial, viral and other opportunistic infections) that may lead to hospitalization or death, and malignancy, including lymphoma and other malignancies in children and adolescents treated with TNF blockers."}
+]
