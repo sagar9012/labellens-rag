@@ -9,7 +9,11 @@ import rag
 
 st.set_page_config(page_title="LabelLens - FDA Drug Label Q&A", page_icon="💊", layout="wide")
 
-CHAT_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
+# Groq retires models from time to time, so the real list is fetched live with your key.
+# These are only used to order that list (first one found = default) or as a fallback.
+PREFERRED_MODELS = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b",
+                    "meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3-32b", "llama-3.1-8b-instant"]
+NOT_CHAT = ("whisper", "tts", "guard", "embed", "orpheus", "playai", "compound", "allam", "safeguard")
 EXAMPLES = [
     "What is the boxed warning for Xarelto?",
     "What is the recommended dose of Eliquis for atrial fibrillation?",
@@ -50,16 +54,24 @@ def save_typed_key():
 
 
 def check_key(key):
-    """Ask Groq once whether the key works; remember the answer for this session."""
+    """Ask Groq once whether the key works and which models it can use; remember it for this session."""
     if st.session_state.get("key_status", (None,))[0] != key:
         try:
             from groq import Groq
-            Groq(api_key=key).models.list()
+            models = Groq(api_key=key).models.list().data
+            ids = [m.id for m in models if getattr(m, "active", True) and not any(w in m.id.lower() for w in NOT_CHAT)]
             st.session_state.key_status = (key, "ok")
+            st.session_state.groq_models = ids
         except Exception as e:
             msg = "invalid" if "401" in str(e) or "invalid" in str(e).lower() else f"error: {e}"
             st.session_state.key_status = (key, msg)
     return st.session_state.key_status[1]
+
+
+def chat_models():
+    live = st.session_state.get("groq_models") or []
+    ordered = [m for m in PREFERRED_MODELS if m in live] + sorted(m for m in live if m not in PREFERRED_MODELS)
+    return ordered or PREFERRED_MODELS
 
 
 emb, retriever, labels = load_resources()
@@ -85,7 +97,7 @@ with st.sidebar:
             st.warning(f"Could not check the key ({status[:120]}). Will still try it.")
     else:
         st.info("Add your free Groq API key to start asking questions.")
-    model = st.selectbox("LLM (free on Groq)", CHAT_MODELS)
+    model = st.selectbox("LLM (free on Groq, live list)", chat_models())
     uploaded = [n.removesuffix(".pdf") for n in st.session_state.get("added_pdfs", [])]
     scope = st.selectbox("Search in", ["Auto-detect drug from question", "All labels"] + uploaded + drug_names)
     k = st.slider("Excerpts to retrieve (k)", 3, 10, 5)
@@ -196,7 +208,7 @@ with tab_eval:
     else:
         st.info("No evaluation results yet. Press the button below to run one (takes about 3 to 6 minutes on the free Groq tier).")
 
-    judge = st.selectbox("Judge LLM", ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"])
+    judge = st.selectbox("Judge LLM", chat_models())
     if st.button("▶️ Run Ragas evaluation now", disabled=not api_key, type="primary"):
         bar = st.progress(0.0, "Starting...")
         try:

@@ -52,15 +52,28 @@ def label_to_docs(label):
     return docs
 
 
+_PDF_HEADING = re.compile(r"\b(?:\d{1,2}\s+)?(" + "|".join(sorted(
+    {t.upper() for t in SECTION_TITLES.values()} | {"WARNINGS AND PRECAUTIONS", "BOXED WARNING", "WARNING"},
+    key=len, reverse=True)) + r")\b(?=\s+[A-Z0-9•])")
+
+
 def pdf_to_docs(file, name):
-    """Turn an uploaded label PDF into chunks (one source = one page)."""
+    """Turn an uploaded label PDF into chunks. Label PDFs use standard upper-case section headings
+    (e.g. '4 CONTRAINDICATIONS'), so we split at those headings and keep the section + page as metadata."""
     from pypdf import PdfReader
+    text, page_starts = "", []
+    for page in PdfReader(file).pages:
+        page_starts.append(len(text))
+        text += re.sub(r"\s+", " ", page.extract_text() or "").strip() + " "
+    page_of = lambda pos: sum(1 for p in page_starts if p <= pos)
+    cuts = [(m.start(), m.group(1).title()) for m in _PDF_HEADING.finditer(text)]
+    cuts = [(0, "Start")] + cuts + [(len(text), None)]
     docs = []
-    for p, page in enumerate(PdfReader(file).pages, start=1):
-        text = re.sub(r"\s+", " ", page.extract_text() or "").strip()
-        for i, chunk in enumerate(_splitter.split_text(text)):
-            docs.append(Document(page_content=f"Document: {name}. Page {p}.\n" + chunk, metadata={
-                "drug": name, "generic_name": "", "section": f"Page {p}", "source": name, "chunk": i}))
+    for (pos, section), (nxt, _) in zip(cuts, cuts[1:]):
+        for i, chunk in enumerate(_splitter.split_text(text[pos:nxt])):
+            label = f"{section} (page {page_of(pos)})"
+            docs.append(Document(page_content=f"Document: {name}. Section: {section}.\n" + chunk, metadata={
+                "drug": name, "generic_name": "", "section": label, "source": name, "chunk": i}))
     return docs
 
 
@@ -115,7 +128,7 @@ class HybridRetriever:
         rankings = [dense, sparse]
         wanted = guess_sections(question)
         if wanted:   # 3rd ranking: chunks from the label section the question is about
-            rankings.append([d for d in dense + sparse if d.metadata["section"] in wanted])
+            rankings.append([d for d in dense + sparse if d.metadata["section"].split(" (page")[0].lower() in wanted])
         fused = {}
         for ranking in rankings:
             for rank, d in enumerate(ranking):
@@ -140,7 +153,7 @@ SECTION_HINTS = {   # question words -> label section that usually holds the ans
 
 def guess_sections(question):
     q = question.lower()
-    return {s for s, words in SECTION_HINTS.items() if any(w in q for w in words)}
+    return {s.lower() for s, words in SECTION_HINTS.items() if any(w in q for w in words)}
 
 
 def _tokens(text):
@@ -164,9 +177,10 @@ def format_context(docs):
 
 def answer(llm, docs, question):
     chain = PROMPT | llm | StrOutputParser()
-    return chain.invoke({"context": format_context(docs), "question": question})
+    text = chain.invoke({"context": format_context(docs), "question": question})
+    return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()   # some models show their reasoning
 
 
-def get_llm(api_key, model="llama-3.1-8b-instant", temperature=0.0):
+def get_llm(api_key, model="llama-3.3-70b-versatile", temperature=0.0):
     from langchain_groq import ChatGroq
     return ChatGroq(api_key=api_key, model=model, temperature=temperature, max_retries=3)

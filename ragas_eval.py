@@ -75,7 +75,8 @@ if __name__ == "__main__":
     key = os.environ["GROQ_API_KEY"]
     emb = rag.get_embeddings()
     retriever = rag.HybridRetriever(rag.load_index(emb))
-    out = run_eval(rag.get_llm(key), rag.get_llm(key, model="llama-3.3-70b-versatile"),
-                   retriever, rag.load_labels(), emb,
-                   chat_name="llama-3.1-8b-instant", judge_name="llama-3.3-70b-versatile")
+    chat = os.environ.get("CHAT_MODEL", "llama-3.3-70b-versatile")
+    judge = os.environ.get("JUDGE_MODEL", "llama-3.3-70b-versatile")
+    out = run_eval(rag.get_llm(key, model=chat), rag.get_llm(key, model=judge),
+                   retriever, rag.load_labels(), emb, chat_name=chat, judge_name=judge)
     print(out[METRIC_COLS].mean().round(3))
