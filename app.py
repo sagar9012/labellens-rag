@@ -28,12 +28,38 @@ def load_resources():
     return emb, rag.HybridRetriever(store), rag.load_labels()
 
 
-def get_api_key():
+def secret_key():
+    """Read the Groq key from Streamlit secrets. Accepts GROQ_API_KEY at the top level or inside a
+    [section], and strips stray spaces/quotes that often sneak in when pasting."""
     try:
-        key = st.secrets.get("GROQ_API_KEY", "")
-    except Exception:          # no secrets file at all
-        key = ""
-    return key or os.environ.get("GROQ_API_KEY", "") or st.session_state.get("typed_key", "")
+        found = st.secrets.get("GROQ_API_KEY") or st.secrets.get("groq_api_key")
+        if not found:
+            for v in st.secrets.values():
+                if hasattr(v, "get") and v.get("GROQ_API_KEY"):
+                    found = v.get("GROQ_API_KEY")
+    except Exception:          # no secrets set at all
+        found = None
+    return str(found or os.environ.get("GROQ_API_KEY", "")).strip().strip('"').strip("'")
+
+
+def save_typed_key():
+    # Copy the box into a plain session value. (Widget values are deleted by Streamlit when the
+    # widget is not drawn on a rerun, so we never read the key from the widget itself.)
+    st.session_state.groq_key = st.session_state.get("key_box", "").strip().strip('"').strip("'")
+    st.session_state.pop("key_status", None)
+
+
+def check_key(key):
+    """Ask Groq once whether the key works; remember the answer for this session."""
+    if st.session_state.get("key_status", (None,))[0] != key:
+        try:
+            from groq import Groq
+            Groq(api_key=key).models.list()
+            st.session_state.key_status = (key, "ok")
+        except Exception as e:
+            msg = "invalid" if "401" in str(e) or "invalid" in str(e).lower() else f"error: {e}"
+            st.session_state.key_status = (key, msg)
+    return st.session_state.key_status[1]
 
 
 emb, retriever, labels = load_resources()
@@ -43,15 +69,25 @@ drug_names = [l["drug"] for l in labels]
 with st.sidebar:
     st.title("💊 LabelLens")
     st.caption("RAG chatbot over official FDA drug labels")
-    api_key = get_api_key()
+    api_key = secret_key()
+    if not api_key:
+        st.text_input("Groq API key (starts with gsk_)", type="password", key="key_box",
+                      on_change=save_typed_key, help="Paste it and press Enter. Better: add it in the app's Secrets.")
+        api_key = st.session_state.get("groq_key", "")
     if api_key:
-        st.success("Groq API key loaded", icon="🔑")
+        status = check_key(api_key)
+        if status == "ok":
+            st.success("Groq API key works", icon="🔑")
+        elif status == "invalid":
+            st.error("Groq rejected this key. Create a new one at console.groq.com and paste it again.")
+            api_key = ""
+        else:
+            st.warning(f"Could not check the key ({status[:120]}). Will still try it.")
     else:
-        st.warning("No Groq API key found in Streamlit secrets.")
-        st.text_input("Paste a Groq API key for this session", type="password", key="typed_key")
-        api_key = st.session_state.get("typed_key", "")
+        st.info("Add your free Groq API key to start asking questions.")
     model = st.selectbox("LLM (free on Groq)", CHAT_MODELS)
-    scope = st.selectbox("Search in", ["Auto-detect drug from question", "All labels"] + drug_names)
+    uploaded = [n.removesuffix(".pdf") for n in st.session_state.get("added_pdfs", [])]
+    scope = st.selectbox("Search in", ["Auto-detect drug from question", "All labels"] + uploaded + drug_names)
     k = st.slider("Excerpts to retrieve (k)", 3, 10, 5)
 
     st.divider()
@@ -62,6 +98,7 @@ with st.sidebar:
             docs = rag.pdf_to_docs(pdf, pdf.name.removesuffix(".pdf"))
             retriever.add_documents(docs)
         st.session_state.added_pdfs.append(pdf.name)
+        st.rerun()
     for name in st.session_state.get("added_pdfs", []):
         st.caption(f"✅ {name} added (pick it under 'Search in' or ask with 'All labels')")
     st.divider()
@@ -109,7 +146,8 @@ with tab_chat:
     if question:
         st.session_state.messages.append({"role": "user", "content": question})
         if not api_key:
-            reply, sources = "⚠️ Add a GROQ_API_KEY in the app's secrets (or paste one in the sidebar) to get answers.", []
+            reply, sources = ("⚠️ No working Groq API key yet. Paste it in the sidebar box and press **Enter**, "
+                              "or add `GROQ_API_KEY = \"gsk_...\"` in the app's Settings → Secrets."), []
         else:
             drugs = scope_drugs(question)
             with st.spinner("Searching the labels and writing the answer..."):
